@@ -30,6 +30,9 @@ inputs:
 runs:
   using: "composite"
   steps:
+  # The DOCKER_HUB_USERNAME / DOCKER_HUB_TOKEN secrets must hold only the raw value (the
+  # username, and a dckr_pat_ personal access token with Read & Write access). Any extra text
+  # makes Docker Hub answer "malformed HTTP Authorization header".
   - name: Login to Container Registry
     uses: docker/login-action@v4
     with:
