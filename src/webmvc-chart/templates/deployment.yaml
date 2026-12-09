@@ -1,0 +1,78 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "webmvc.fullname" . }}
+  namespace: {{ include "webmvc.namespace" . }}
+  labels:
+    {{- include "webmvc.labels" . | nindent 4 }}
+spec:
+  {{- if not .Values.autoscaling.enabled }}
+  replicas: {{ .Values.replicaCount }}
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "webmvc.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "webmvc.labels" . | nindent 8 }}
+    spec:
+      serviceAccountName: {{ include "webmvc.serviceAccountName" . }}
+      containers:
+        - name: {{ .Chart.Name }}
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.PORT }}
+              protocol: TCP
+          env:
+            - name: ASPNETCORE_ENVIRONMENT
+              value: {{ .Values.environment | quote }}
+            - name: ASPNETCORE_URLS
+              value: {{ .Values.aspnetcoreUrls | quote }}
+            # API gateway that the MVC app calls for catalog, basket and orders
+            - name: PurchaseUrl
+              value: {{ .Values.PurchaseUrl | quote }}
+            # Browser-facing URLs (login redirect and SignalR notifications)
+            - name: IdentityUrl
+              value: {{ .Values.IdentityUrl | quote }}
+            - name: SignalrHubUrl
+              value: {{ .Values.SignalrHubUrl | quote }}
+            # In-cluster URL that the /hc endpoint checks
+            - name: IdentityUrlHC
+              value: {{ .Values.IdentityUrlHC | quote }}
+            - name: UseCustomizationData
+              value: {{ printf "%v" .Values.UseCustomizationData | quote }}
+            - name: UseLoadTest
+              value: {{ printf "%v" .Values.UseLoadTest | quote }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          {{- if .Values.probes.liveness.enabled }}
+          livenessProbe:
+            httpGet:
+              path: {{ .Values.probes.liveness.path }}
+              port: http
+            initialDelaySeconds: {{ .Values.probes.liveness.initialDelaySeconds }}
+            periodSeconds: {{ .Values.probes.liveness.periodSeconds }}
+          {{- end }}
+          {{- if .Values.probes.readiness.enabled }}
+          readinessProbe:
+            httpGet:
+              path: {{ .Values.probes.readiness.path }}
+              port: http
+            initialDelaySeconds: {{ .Values.probes.readiness.initialDelaySeconds }}
+            periodSeconds: {{ .Values.probes.readiness.periodSeconds }}
+          {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

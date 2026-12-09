@@ -1,0 +1,15 @@
+apiVersion: v2
+name: catalog-api
+description: A Helm chart for eShop Catalog API microservice
+type: application
+# Chart version - bump it whenever the chart (templates or default values) changes
+version: 0.1.0
+# Version of the application image (geovanyu/catalog-api:v1); used as the image tag if image.tag is empty
+appVersion: "v1"
+keywords:
+  - eshop
+  - catalog
+  - microservice
+home: https://github.com/dotnet-architecture/eShopOnContainers
+sources:
+  - https://github.com/dotnet-architecture/eShopOnContainers/tree/dev/src/Services/Catalog

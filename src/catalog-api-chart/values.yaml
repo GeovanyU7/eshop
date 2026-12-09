@@ -1,0 +1,117 @@
+# Default values for catalog-api.
+# They match the existing manifests from earlier weeks (deployment.yaml, service.yaml,
+# hpa-apis.yaml, ...), so a default install looks like the catalog-api in eshop-apis.
+
+# Used only when autoscaling is disabled (otherwise the HPA owns the replica count)
+replicaCount: 2
+
+image:
+  repository: geovanyu/catalog-api
+  pullPolicy: IfNotPresent
+  tag: "v1"
+
+nameOverride: ""
+fullnameOverride: ""
+
+# Namespace to deploy to (from Week 11). Leave it empty to use the release namespace (helm -n).
+namespace: eshop-apis
+
+# Week 11 tier label, added to every resource
+tier: api
+
+# Service account (from Week 11)
+serviceAccount:
+  create: true
+  name: ""
+  # The API never calls the Kubernetes API, so don't mount a token
+  automount: false
+  annotations: {}
+
+# Service configuration
+service:
+  type: ClusterIP
+  port: 80
+  grpcPort: 81
+
+# Resource requests and limits (from Week 12). No CPU limit: a CPU limit makes .NET size its
+# thread pool for that many cores, and eShop's blocking RabbitMQ health check then stalls /hc
+# long enough for the liveness probe to restart the pod.
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    memory: 512Mi
+
+# Autoscaling configuration (from Week 12, catalog-api-hpa in hpa-apis.yaml)
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 15
+  targetCPUUtilizationPercentage: 70
+  targetMemoryUtilizationPercentage: 75
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 60
+      policies:
+        - type: Pods
+          value: 2
+          periodSeconds: 60
+    scaleDown:
+      stabilizationWindowSeconds: 300
+      policies:
+        - type: Pods
+          value: 1
+          periodSeconds: 60
+
+# Ingress configuration (from Week 10)
+ingress:
+  enabled: true
+  className: nginx
+  annotations:
+    nginx.ingress.kubernetes.io/rewrite-target: /
+  hosts:
+    - host: catalog-api.eshop-apis
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+
+# Probes configuration (from Week 9)
+probes:
+  liveness:
+    enabled: true
+    path: /hc
+    initialDelaySeconds: 30
+    periodSeconds: 10
+  readiness:
+    enabled: true
+    path: /hc
+    initialDelaySeconds: 10
+    periodSeconds: 10
+
+# Application configuration (container environment variables)
+environment: Development
+connectionString: "Server=sqldata.eshop-data;Database=Microsoft.eShopOnContainers.Services.CatalogDb;User Id=sa;Password=Pass@word"
+PicBaseUrl: "http://webshoppingapigw.eshop-gateways/c/api/v1/catalog/items/[0]/pic/"
+EventBusConnection: "rabbitmq.eshop-data"
+UseCustomizationData: true
+AzureServiceBusEnabled: false
+AzureStorageEnabled: false
+GRPC_PORT: 81
+PORT: 80
+PATH_BASE: /catalog-api
+
+# Node selector, tolerations, and affinity
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+# Pod Disruption Budget
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1
+
+# Network Policy (Bonus)
+networkPolicy:
+  enabled: false

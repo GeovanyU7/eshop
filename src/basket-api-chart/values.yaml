@@ -1,0 +1,107 @@
+# Default values for basket-api.
+# They match the existing manifests from earlier weeks (deployment.yaml, service.yaml,
+# hpa-apis.yaml, ...), so a default install looks like the basket-api in eshop-apis.
+
+# Used only when autoscaling is disabled (otherwise the HPA owns the replica count)
+replicaCount: 1
+
+image:
+  repository: geovanyu/basket-api
+  pullPolicy: IfNotPresent
+  tag: "v1"
+
+nameOverride: ""
+fullnameOverride: ""
+
+# Namespace to deploy to (from Week 11). Leave it empty to use the release namespace (helm -n).
+namespace: eshop-apis
+
+# Week 11 tier label, added to every resource
+tier: api
+
+# Service account (from Week 11)
+serviceAccount:
+  create: true
+  name: ""
+  # The API never calls the Kubernetes API, so don't mount a token
+  automount: false
+  annotations: {}
+
+# Service configuration (HTTP for the REST API, gRPC for the aggregators)
+service:
+  type: ClusterIP
+  port: 80
+  grpcPort: 81
+
+# Resource requests and limits (from Week 12). No CPU limit: a CPU limit makes .NET size its
+# thread pool for that many cores, and eShop's blocking RabbitMQ health check then stalls /hc
+# long enough for the liveness probe to restart the pod.
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    memory: 512Mi
+
+# Autoscaling configuration (from Week 12, basket-api-hpa in hpa-apis.yaml)
+autoscaling:
+  enabled: true
+  minReplicas: 1
+  maxReplicas: 8
+  targetCPUUtilizationPercentage: 65
+  targetMemoryUtilizationPercentage: ""  # empty = scale on CPU only, as in Week 12
+  behavior: {}
+
+# Ingress configuration (from Week 10)
+ingress:
+  enabled: true
+  className: nginx
+  annotations:
+    nginx.ingress.kubernetes.io/rewrite-target: /
+  hosts:
+    - host: basket-api.eshop-apis
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+
+# Probes configuration (from Week 9)
+probes:
+  liveness:
+    enabled: true
+    path: /hc
+    initialDelaySeconds: 30
+    periodSeconds: 10
+  readiness:
+    enabled: true
+    path: /hc
+    initialDelaySeconds: 10
+    periodSeconds: 10
+
+# Application configuration (container environment variables)
+environment: Development
+aspnetcoreUrls: "http://0.0.0.0:80"
+# Basket data lives in Redis (the basketdata service), not SQL Server
+connectionString: "basketdata.eshop-data"
+identityUrl: "http://identity-api.eshop-apis"
+IdentityUrlExternal: "http://localhost:5105"
+EventBusConnection: "rabbitmq.eshop-data"
+AzureServiceBusEnabled: false
+UseLoadTest: false
+GRPC_PORT: 81
+PORT: 80
+PATH_BASE: /basket-api
+
+# Node selector, tolerations, and affinity
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+# Pod Disruption Budget
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1
+
+# Network Policy (Bonus)
+networkPolicy:
+  enabled: false

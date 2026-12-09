@@ -1,0 +1,15 @@
+apiVersion: v2
+name: webmvc
+description: A Helm chart for eShop WebMVC frontend (ASP.NET Core MVC web app)
+type: application
+# Chart version - bump it whenever the chart (templates or default values) changes
+version: 0.1.0
+# Version of the application image (geovanyu/webmvc:v1); used as the image tag if image.tag is empty
+appVersion: "v1"
+keywords:
+  - eshop
+  - webmvc
+  - frontend
+home: https://github.com/dotnet-architecture/eShopOnContainers
+sources:
+  - https://github.com/dotnet-architecture/eShopOnContainers/tree/dev/src/Web/WebMVC

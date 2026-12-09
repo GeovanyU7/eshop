@@ -1,0 +1,32 @@
+# values-dev.yaml - one small replica in the eshop-dev namespace:
+#   helm install catalog-dev ./catalog-api-chart -n eshop-dev -f ./catalog-api-chart/values-dev.yaml
+namespace: eshop-dev
+replicaCount: 1
+autoscaling:
+  enabled: false
+resources:
+  requests:
+    cpu: 50m
+    memory: 128Mi
+  limits:
+    # No CPU limit for .NET (see values.yaml), and 128Mi is too little for the API
+    memory: 384Mi
+# A single replica with minAvailable: 1 could never be evicted
+podDisruptionBudget:
+  enabled: false
+ingress:
+  hosts:
+    - host: catalog-api.eshop-dev
+      paths:
+        - path: /
+          pathType: Prefix
+environment: Development
+connectionString: "Server=sqldata.eshop-data;Database=Microsoft.eShopOnContainers.Services.CatalogDb;User Id=sa;Password=Pass@word"
+PicBaseUrl: "http://webshoppingapigw.eshop-gateways/c/api/v1/catalog/items/[0]/pic/"
+EventBusConnection: "rabbitmq.eshop-data"
+UseCustomizationData: true
+AzureServiceBusEnabled: false
+AzureStorageEnabled: false
+GRPC_PORT: 81
+PORT: 80
+PATH_BASE: /catalog-api

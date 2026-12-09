@@ -1,0 +1,30 @@
+# values-prod.yaml - example production settings (template only; there is no eshop-prod cluster here)
+namespace: eshop-prod
+replicaCount: 3
+autoscaling:
+  enabled: true
+  minReplicas: 3
+  maxReplicas: 10
+  targetMemoryUtilizationPercentage: 80
+resources:
+  requests:
+    cpu: 200m
+    memory: 256Mi
+  limits:
+    # No CPU limit for .NET (see values.yaml)
+    memory: 1Gi
+environment: Production
+# ${REDIS_PASSWORD} is a placeholder: Helm does not expand it, so pass the real value at install
+# time with --set connectionString=...
+connectionString: "redis-prod.company.com:6380,password=${REDIS_PASSWORD},ssl=true"
+identityUrl: "http://identity-api.eshop-prod"
+IdentityUrlExternal: "https://identity.company.com"
+EventBusConnection: rabbitmq.eshop-data
+AzureServiceBusEnabled: true
+UseLoadTest: false
+ingress:
+  hosts:
+    - host: basket-api.company.com
+      paths:
+        - path: /
+          pathType: Prefix

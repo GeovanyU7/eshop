@@ -1,0 +1,118 @@
+# Default values for webmvc.
+# They match the existing manifests from earlier weeks (deployment.yaml, service.yaml,
+# hpa-frontend.yaml, eshop-ingress.yaml), so a default install looks like the webmvc in eshop-frontend.
+
+# Used only when autoscaling is disabled (otherwise the HPA owns the replica count)
+replicaCount: 2
+
+image:
+  repository: geovanyu/webmvc
+  pullPolicy: IfNotPresent
+  tag: "v1"
+
+nameOverride: ""
+fullnameOverride: ""
+
+# Namespace to deploy to (from Week 11). Leave it empty to use the release namespace (helm -n).
+namespace: eshop-frontend
+
+# Week 11 tier label, added to every resource
+tier: frontend
+
+# Service account (from Week 11)
+serviceAccount:
+  create: true
+  name: ""
+  # The web app never calls the Kubernetes API, so don't mount a token
+  automount: false
+  annotations: {}
+
+# Service configuration
+service:
+  type: ClusterIP
+  port: 80
+
+# Resource requests and limits (from Week 12). No CPU limit: a CPU limit makes .NET size its
+# thread pool for that many cores, which starved the eShop health checks in Week 12.
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    memory: 512Mi
+
+# Autoscaling configuration (from Week 12, webmvc-hpa in hpa-frontend.yaml)
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 10
+  targetCPUUtilizationPercentage: 70
+  targetMemoryUtilizationPercentage: 80
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 300
+      policies:
+        - type: Percent
+          value: 50
+          periodSeconds: 60
+    scaleUp:
+      stabilizationWindowSeconds: 0
+      policies:
+        - type: Percent
+          value: 100
+          periodSeconds: 15
+        - type: Pods
+          value: 4
+          periodSeconds: 15
+      selectPolicy: Max
+
+# Ingress configuration (from Week 10) - this is how users reach the web frontend
+ingress:
+  enabled: true
+  className: nginx
+  annotations:
+    nginx.ingress.kubernetes.io/rewrite-target: /
+  hosts:
+    - host: webmvc.eshop.local
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+
+# Probes configuration (from Week 9)
+probes:
+  liveness:
+    enabled: true
+    path: /hc
+    initialDelaySeconds: 30
+    periodSeconds: 10
+  readiness:
+    enabled: true
+    path: /hc
+    initialDelaySeconds: 10
+    periodSeconds: 10
+
+# Application configuration (container environment variables)
+environment: Development
+aspnetcoreUrls: "http://0.0.0.0:80"
+PurchaseUrl: "http://webshoppingapigw.eshop-gateways"
+IdentityUrl: "http://localhost:5105"
+SignalrHubUrl: "http://localhost:5202"
+IdentityUrlHC: "http://identity-api.eshop-apis/hc"
+UseCustomizationData: true
+UseLoadTest: false
+PORT: 80
+
+# Node selector, tolerations, and affinity
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+# Pod Disruption Budget
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1
+
+# Network Policy (Bonus)
+networkPolicy:
+  enabled: false

@@ -1,0 +1,14 @@
+{{- if .Values.podDisruptionBudget.enabled }}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "catalog-api.fullname" . }}
+  namespace: {{ include "catalog-api.namespace" . }}
+  labels:
+    {{- include "catalog-api.labels" . | nindent 4 }}
+spec:
+  minAvailable: {{ .Values.podDisruptionBudget.minAvailable }}
+  selector:
+    matchLabels:
+      {{- include "catalog-api.selectorLabels" . | nindent 6 }}
+{{- end }}

@@ -1,0 +1,28 @@
+# values-prod.yaml - example production settings (template only; there is no eshop-prod cluster here)
+namespace: eshop-prod
+replicaCount: 3
+autoscaling:
+  enabled: true
+  minReplicas: 3
+  maxReplicas: 15
+resources:
+  requests:
+    cpu: 200m
+    memory: 256Mi
+  limits:
+    # No CPU limit for .NET (see values.yaml)
+    memory: 1Gi
+environment: Production
+# ${DB_PASSWORD} is a placeholder: Helm does not expand it, so pass the real value at install time
+# with --set connectionString=...
+connectionString: "Server=sql-prod.company.com;Database=CatalogDb;User=cataloguser;Password=${DB_PASSWORD}"
+EventBusConnection: rabbitmq.eshop-data
+UseCustomizationData: true
+AzureServiceBusEnabled: true
+AzureStorageEnabled: true
+ingress:
+  hosts:
+    - host: catalog-api.company.com
+      paths:
+        - path: /
+          pathType: Prefix

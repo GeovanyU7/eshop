@@ -1,0 +1,1241 @@
+# Resources: every container has CPU and memory requests (the HPAs measure CPU/memory % against
+# the requests) and a memory limit. The .NET services have no CPU limit: a CPU limit makes .NET size
+# its thread pool for that many cores, and eShop's blocking RabbitMQ health check then stalled /hc
+# for 10+ seconds, so the liveness probes kept restarting the pods. The data stores, RabbitMQ and
+# Envoy keep their CPU limits.
+# ===== Core Services =====
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: catalog-api
+  namespace: eshop-apis
+  labels:
+    app.kubernetes.io/name: catalog-api
+    app.kubernetes.io/part-of: eshop
+    tier: api
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: catalog-api
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: catalog-api
+        app.kubernetes.io/part-of: eshop
+        tier: api
+    spec:
+      serviceAccountName: eshop-developer
+      automountServiceAccountToken: false
+      containers:
+      - name: catalog-api
+        image: geovanyu/catalog-api:v1
+        imagePullPolicy: IfNotPresent
+        resources:
+          requests:
+            cpu: 100m
+            memory: 256Mi
+          limits:
+            memory: 512Mi
+        ports:
+        - containerPort: 80
+        - containerPort: 81
+        livenessProbe:
+          httpGet:
+            path: /hc
+            port: 80
+          initialDelaySeconds: 10
+          periodSeconds: 5
+        readinessProbe:
+          httpGet:
+            path: /hc
+            port: 80
+          initialDelaySeconds: 5
+          periodSeconds: 3
+        env:
+        - name: ASPNETCORE_ENVIRONMENT
+          value: Development
+        - name: ConnectionString
+          valueFrom:
+            secretKeyRef:
+              name: eshop-secrets
+              key: ConnectionStrings__CatalogDb
+        - name: PicBaseUrl
+          valueFrom:
+            configMapKeyRef:
+              name: external-links
+              key: ESHOP_STORAGE_CATALOG_URL
+        - name: EventBusConnection
+          value: rabbitmq.eshop-data
+        - name: UseCustomizationData
+          value: 'True'
+        - name: AzureServiceBusEnabled
+          value: 'False'
+        - name: AzureStorageEnabled
+          value: 'False'
+        - name: GRPC_PORT
+          value: '81'
+        - name: PORT
+          value: '80'
+        - name: PATH_BASE
+          value: /catalog-api
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: basket-api
+  namespace: eshop-apis
+  labels:
+    app.kubernetes.io/name: basket-api
+    app.kubernetes.io/part-of: eshop
+    tier: api
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: basket-api
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: basket-api
+        app.kubernetes.io/part-of: eshop
+        tier: api
+    spec:
+      serviceAccountName: eshop-developer
+      automountServiceAccountToken: false
+      containers:
+      - name: basket-api
+        image: geovanyu/basket-api:v1
+        imagePullPolicy: IfNotPresent
+        resources:
+          requests:
+            cpu: 100m
+            memory: 128Mi
+          limits:
+            memory: 512Mi
+        ports:
+        - containerPort: 80
+        - containerPort: 81
+        livenessProbe:
+          httpGet:
+            path: /hc
+            port: 80
+          initialDelaySeconds: 10
+          periodSeconds: 5
+        readinessProbe:
+          httpGet:
+            path: /hc
+            port: 80
+          initialDelaySeconds: 5
+          periodSeconds: 3
+        env:
+        - name: ASPNETCORE_ENVIRONMENT
+          value: Development
+        - name: ASPNETCORE_URLS
+          value: http://0.0.0.0:80
+        - name: ConnectionString
+          value: basketdata.eshop-data
+        - name: identityUrl
+          value: http://identity-api
+        - name: IdentityUrlExternal
+          value: http://localhost:5105
+        - name: EventBusConnection
+          value: rabbitmq.eshop-data
+        - name: AzureServiceBusEnabled
+          value: 'False'
+        - name: UseLoadTest
+          value: 'False'
+        - name: PATH_BASE
+          value: /basket-api
+        - name: GRPC_PORT
+          value: '81'
+        - name: PORT
+          value: '80'
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ordering-api
+  namespace: eshop-apis
+  labels:
+    app.kubernetes.io/name: ordering-api
+    app.kubernetes.io/part-of: eshop
+    tier: api
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: ordering-api
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: ordering-api
+        app.kubernetes.io/part-of: eshop
+        tier: api
+    spec:
+      serviceAccountName: eshop-developer
+      automountServiceAccountToken: false
+      containers:
+      - name: ordering-api
+        image: geovanyu/ordering-api:v1
+        imagePullPolicy: IfNotPresent
+        resources:
+          requests:
+            cpu: 100m
+            memory: 256Mi
+          limits:
+            memory: 512Mi
+        ports:
+        - containerPort: 80
+        - containerPort: 81
+        livenessProbe:
+          httpGet:
+            path: /hc
+            port: 80
+          initialDelaySeconds: 10
+          periodSeconds: 5
+        readinessProbe:
+          httpGet:
+            path: /hc
+            port: 80
+          initialDelaySeconds: 5
+          periodSeconds: 3
+        env:
+        - name: ASPNETCORE_ENVIRONMENT
+          value: Development
+        - name: ASPNETCORE_URLS
+          value: http://0.0.0.0:80
+        - name: ConnectionString
+          value: Server=sqldata.eshop-data;Database=Microsoft.eShopOnContainers.Services.OrderingDb;User
+            Id=sa;Password=Pass@word
+        - name: identityUrl
+          value: http://identity-api
+        - name: IdentityUrlExternal
+          value: http://localhost:5105
+        - name: EventBusConnection
+          value: rabbitmq.eshop-data
+        - name: UseCustomizationData
+          value: 'True'
+        - name: AzureServiceBusEnabled
+          value: 'False'
+        - name: CheckUpdateTime
+          value: '30000'
+        - name: UseLoadTest
+          value: 'False'
+        - name: Serilog__MinimumLevel__Override__Microsoft.eShopOnContainers.BuildingBlocks.EventBusRabbitMQ
+          value: Verbose
+        - name: Serilog__MinimumLevel__Override__ordering-api
+          value: Verbose
+        - name: PATH_BASE
+          value: /ordering-api
+        - name: GRPC_PORT
+          value: '81'
+        - name: PORT
+          value: '80'
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: identity-api
+  namespace: eshop-apis
+  labels:
+    app.kubernetes.io/name: identity-api
+    app.kubernetes.io/part-of: eshop
+    tier: api
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: identity-api
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: identity-api
+        app.kubernetes.io/part-of: eshop
+        tier: api
+    spec:
+      serviceAccountName: eshop-developer
+      automountServiceAccountToken: false
+      containers:
+      - name: identity-api
+        image: geovanyu/identity-api:v1
+        imagePullPolicy: IfNotPresent
+        resources:
+          requests:
+            cpu: 100m
+            memory: 256Mi
+          limits:
+            memory: 512Mi
+        ports:
+        - containerPort: 80
+        livenessProbe:
+          httpGet:
+            path: /hc
+            port: 80
+          initialDelaySeconds: 10
+          periodSeconds: 5
+        readinessProbe:
+          httpGet:
+            path: /hc
+            port: 80
+          initialDelaySeconds: 5
+          periodSeconds: 3
+        env:
+        - name: ASPNETCORE_ENVIRONMENT
+          value: Development
+        - name: ASPNETCORE_URLS
+          value: http://0.0.0.0:80
+        - name: SpaClient
+          value: http://localhost:5104
+        - name: XamarinCallback
+          value: http://10.121.122.162:5105/xamarincallback
+        - name: ConnectionString
+          value: Server=sqldata.eshop-data;Database=Microsoft.eShopOnContainers.Service.IdentityDb;User
+            Id=sa;Password=Pass@word
+        - name: MvcClient
+          value: http://localhost:5100
+        - name: BasketApiClient
+          value: http://localhost:5103
+        - name: OrderingApiClient
+          value: http://localhost:5102
+        - name: MobileShoppingAggClient
+          value: http://localhost:5120
+        - name: WebShoppingAggClient
+          value: http://localhost:5121
+        - name: WebhooksApiClient
+          value: http://localhost:5113
+        - name: WebhooksWebClient
+          value: http://localhost:5114
+        - name: UseCustomizationData
+          value: 'True'
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: payment-api
+  namespace: eshop-apis
+  labels:
+    app.kubernetes.io/name: payment-api
+    app.kubernetes.io/part-of: eshop
+    tier: api
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: payment-api
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: payment-api
+        app.kubernetes.io/part-of: eshop
+        tier: api
+    spec:
+      serviceAccountName: eshop-developer
+      automountServiceAccountToken: false
+      containers:
+      - name: payment-api
+        image: geovanyu/payment-api:v1
+        imagePullPolicy: IfNotPresent
+        resources:
+          requests:
+            cpu: 50m
+            memory: 128Mi
+          limits:
+            memory: 512Mi
+        ports:
+        - containerPort: 80
+        livenessProbe:
+          httpGet:
+            path: /hc
+            port: 80
+          initialDelaySeconds: 10
+          periodSeconds: 5
+        readinessProbe:
+          httpGet:
+            path: /hc
+            port: 80
+          initialDelaySeconds: 5
+          periodSeconds: 3
+        env:
+        - name: ASPNETCORE_ENVIRONMENT
+          value: Development
+        - name: ASPNETCORE_URLS
+          value: http://0.0.0.0:80
+        - name: EventBusConnection
+          value: rabbitmq.eshop-data
+        - name: AzureServiceBusEnabled
+          value: 'False'
+        - name: Serilog__MinimumLevel__Override__payment-api.IntegrationEvents.EventHandling
+          value: Verbose
+        - name: Serilog__MinimumLevel__Override__Microsoft.eShopOnContainers.BuildingBlocks.EventBusRabbitMQ
+          value: Verbose
+---
+# ===== Frontend Services =====
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: webmvc
+  namespace: eshop-frontend
+  labels:
+    app.kubernetes.io/name: webmvc
+    app.kubernetes.io/part-of: eshop
+    tier: frontend
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: webmvc
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: webmvc
+        app.kubernetes.io/part-of: eshop
+        tier: frontend
+    spec:
+      serviceAccountName: eshop-frontend-deployer
+      automountServiceAccountToken: false
+      containers:
+      - name: webmvc
+        image: geovanyu/webmvc:v1
+        imagePullPolicy: IfNotPresent
+        resources:
+          requests:
+            cpu: 100m
+            memory: 256Mi
+          limits:
+            memory: 512Mi
+        ports:
+        - containerPort: 80
+        livenessProbe:
+          httpGet:
+            path: /hc
+            port: 80
+          initialDelaySeconds: 10
+          periodSeconds: 5
+        readinessProbe:
+          httpGet:
+            path: /hc
+            port: 80
+          initialDelaySeconds: 5
+          periodSeconds: 3
+        env:
+        - name: ASPNETCORE_ENVIRONMENT
+          value: Development
+        - name: ASPNETCORE_URLS
+          value: http://0.0.0.0:80
+        - name: PurchaseUrl
+          valueFrom:
+            configMapKeyRef:
+              name: external-links
+              key: PURCHASE_URL
+        - name: IdentityUrl
+          value: http://localhost:5105
+        - name: SignalrHubUrl
+          value: http://localhost:5202
+        - name: IdentityUrlHC
+          value: http://identity-api.eshop-apis/hc
+        - name: UseCustomizationData
+          value: 'True'
+        - name: UseLoadTest
+          value: 'False'
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: webspa
+  namespace: eshop-frontend
+  labels:
+    app.kubernetes.io/name: webspa
+    app.kubernetes.io/part-of: eshop
+    tier: frontend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: webspa
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: webspa
+        app.kubernetes.io/part-of: eshop
+        tier: frontend
+    spec:
+      serviceAccountName: eshop-frontend-deployer
+      automountServiceAccountToken: false
+      containers:
+      - name: webspa
+        image: geovanyu/webspa:v1
+        imagePullPolicy: IfNotPresent
+        resources:
+          requests:
+            cpu: 100m
+            memory: 128Mi
+          limits:
+            memory: 512Mi
+        ports:
+        - containerPort: 80
+        livenessProbe:
+          httpGet:
+            path: /hc
+            port: 80
+          initialDelaySeconds: 10
+          periodSeconds: 5
+        readinessProbe:
+          httpGet:
+            path: /hc
+            port: 80
+          initialDelaySeconds: 5
+          periodSeconds: 3
+        env:
+        - name: ASPNETCORE_ENVIRONMENT
+          value: Production
+        - name: ASPNETCORE_URLS
+          value: http://0.0.0.0:80
+        - name: IdentityUrl
+          value: http://localhost:5105
+        - name: PurchaseUrl
+          value: http://localhost:5202
+        - name: IdentityUrlHC
+          value: http://identity-api.eshop-apis/hc
+        - name: UseCustomizationData
+          value: 'True'
+        - name: SignalrHubUrl
+          value: http://localhost:5202
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: webstatus
+  namespace: eshop-monitoring
+  labels:
+    app.kubernetes.io/name: webstatus
+    app.kubernetes.io/part-of: eshop
+    tier: monitoring
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: webstatus
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: webstatus
+        app.kubernetes.io/part-of: eshop
+        tier: monitoring
+    spec:
+      serviceAccountName: eshop-monitoring-sa
+      automountServiceAccountToken: false
+      containers:
+      - name: webstatus
+        image: geovanyu/webstatus:v1
+        imagePullPolicy: IfNotPresent
+        resources:
+          requests:
+            cpu: 50m
+            memory: 128Mi
+          limits:
+            memory: 512Mi
+        ports:
+        - containerPort: 80
+        env:
+        - name: ASPNETCORE_ENVIRONMENT
+          value: Development
+        - name: ASPNETCORE_URLS
+          value: http://0.0.0.0:80
+        - name: HealthChecksUI__HealthChecks__0__Name
+          value: WebMVC HTTP Check
+        - name: HealthChecksUI__HealthChecks__0__Uri
+          value: http://webmvc.eshop-frontend/hc
+        - name: HealthChecksUI__HealthChecks__1__Name
+          value: WebSPA HTTP Check
+        - name: HealthChecksUI__HealthChecks__1__Uri
+          value: http://webspa.eshop-frontend/hc
+        - name: HealthChecksUI__HealthChecks__2__Name
+          value: Web Shopping Aggregator GW HTTP Check
+        - name: HealthChecksUI__HealthChecks__2__Uri
+          value: http://webshoppingagg.eshop-gateways/hc
+        - name: HealthChecksUI__HealthChecks__3__Name
+          value: Mobile Shopping Aggregator HTTP Check
+        - name: HealthChecksUI__HealthChecks__3__Uri
+          value: http://mobileshoppingagg.eshop-gateways/hc
+        - name: HealthChecksUI__HealthChecks__4__Name
+          value: Ordering HTTP Check
+        - name: HealthChecksUI__HealthChecks__4__Uri
+          value: http://ordering-api.eshop-apis/hc
+        - name: HealthChecksUI__HealthChecks__5__Name
+          value: Basket HTTP Check
+        - name: HealthChecksUI__HealthChecks__5__Uri
+          value: http://basket-api.eshop-apis/hc
+        - name: HealthChecksUI__HealthChecks__6__Name
+          value: Catalog HTTP Check
+        - name: HealthChecksUI__HealthChecks__6__Uri
+          value: http://catalog-api.eshop-apis/hc
+        - name: HealthChecksUI__HealthChecks__7__Name
+          value: Identity HTTP Check
+        - name: HealthChecksUI__HealthChecks__7__Uri
+          value: http://identity-api.eshop-apis/hc
+        - name: HealthChecksUI__HealthChecks__8__Name
+          value: Payments HTTP Check
+        - name: HealthChecksUI__HealthChecks__8__Uri
+          value: http://payment-api.eshop-apis/hc
+        - name: HealthChecksUI__HealthChecks__9__Name
+          value: Ordering SignalRHub HTTP Check
+        - name: HealthChecksUI__HealthChecks__9__Uri
+          value: http://ordering-signalrhub.eshop-background/hc
+        - name: HealthChecksUI__HealthChecks__10__Name
+          value: Ordering HTTP Background Check
+        - name: HealthChecksUI__HealthChecks__10__Uri
+          value: http://ordering-backgroundtasks.eshop-background/hc
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mobileshoppingagg
+  namespace: eshop-gateways
+  labels:
+    app.kubernetes.io/name: mobileshoppingagg
+    app.kubernetes.io/part-of: eshop
+    tier: gateway
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: mobileshoppingagg
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: mobileshoppingagg
+        app.kubernetes.io/part-of: eshop
+        tier: gateway
+    spec:
+      serviceAccountName: eshop-gateway-sa
+      automountServiceAccountToken: false
+      containers:
+      - name: mobileshoppingagg
+        image: geovanyu/mobile-bff:v1
+        imagePullPolicy: IfNotPresent
+        resources:
+          requests:
+            cpu: 50m
+            memory: 128Mi
+          limits:
+            memory: 512Mi
+        ports:
+        - containerPort: 80
+        livenessProbe:
+          httpGet:
+            path: /hc
+            port: 80
+          initialDelaySeconds: 10
+          periodSeconds: 5
+        readinessProbe:
+          httpGet:
+            path: /hc
+            port: 80
+          initialDelaySeconds: 5
+          periodSeconds: 3
+        env:
+        - name: ASPNETCORE_ENVIRONMENT
+          value: Development
+        - name: urls__basket
+          value: http://basket-api.eshop-apis
+        - name: urls__catalog
+          value: http://catalog-api.eshop-apis
+        - name: urls__orders
+          value: http://ordering-api.eshop-apis
+        - name: urls__identity
+          value: http://identity-api.eshop-apis
+        - name: urls__grpcBasket
+          value: http://basket-api.eshop-apis:81
+        - name: urls__grpcCatalog
+          value: http://catalog-api.eshop-apis:81
+        - name: urls__grpcOrdering
+          value: http://ordering-api.eshop-apis:81
+        - name: CatalogUrlHC
+          value: http://catalog-api.eshop-apis/hc
+        - name: OrderingUrlHC
+          value: http://ordering-api.eshop-apis/hc
+        - name: IdentityUrlHC
+          value: http://identity-api.eshop-apis/hc
+        - name: BasketUrlHC
+          value: http://basket-api.eshop-apis/hc
+        - name: PaymentUrlHC
+          value: http://payment-api.eshop-apis/hc
+        - name: IdentityUrlExternal
+          value: http://localhost:5105
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: webshoppingagg
+  namespace: eshop-gateways
+  labels:
+    app.kubernetes.io/name: webshoppingagg
+    app.kubernetes.io/part-of: eshop
+    tier: gateway
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: webshoppingagg
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: webshoppingagg
+        app.kubernetes.io/part-of: eshop
+        tier: gateway
+    spec:
+      serviceAccountName: eshop-gateway-sa
+      automountServiceAccountToken: false
+      containers:
+      - name: webshoppingagg
+        image: geovanyu/web-bff:v1
+        imagePullPolicy: IfNotPresent
+        resources:
+          requests:
+            cpu: 50m
+            memory: 128Mi
+          limits:
+            memory: 512Mi
+        ports:
+        - containerPort: 80
+        livenessProbe:
+          httpGet:
+            path: /hc
+            port: 80
+          initialDelaySeconds: 10
+          periodSeconds: 5
+        readinessProbe:
+          httpGet:
+            path: /hc
+            port: 80
+          initialDelaySeconds: 5
+          periodSeconds: 3
+        env:
+        - name: ASPNETCORE_ENVIRONMENT
+          value: Development
+        - name: urls__basket
+          value: http://basket-api.eshop-apis
+        - name: urls__catalog
+          value: http://catalog-api.eshop-apis
+        - name: urls__orders
+          value: http://ordering-api.eshop-apis
+        - name: urls__identity
+          value: http://identity-api.eshop-apis
+        - name: urls__grpcBasket
+          value: http://basket-api.eshop-apis:81
+        - name: urls__grpcCatalog
+          value: http://catalog-api.eshop-apis:81
+        - name: urls__grpcOrdering
+          value: http://ordering-api.eshop-apis:81
+        - name: CatalogUrlHC
+          value: http://catalog-api.eshop-apis/hc
+        - name: OrderingUrlHC
+          value: http://ordering-api.eshop-apis/hc
+        - name: IdentityUrlHC
+          value: http://identity-api.eshop-apis/hc
+        - name: BasketUrlHC
+          value: http://basket-api.eshop-apis/hc
+        - name: PaymentUrlHC
+          value: http://payment-api.eshop-apis/hc
+        - name: IdentityUrlExternal
+          value: http://localhost:5105
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: webshoppingapigw
+  namespace: eshop-gateways
+  labels:
+    app.kubernetes.io/name: webshoppingapigw
+    app.kubernetes.io/part-of: eshop
+    tier: gateway
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: webshoppingapigw
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: webshoppingapigw
+        app.kubernetes.io/part-of: eshop
+        tier: gateway
+    spec:
+      serviceAccountName: eshop-gateway-sa
+      automountServiceAccountToken: false
+      containers:
+      - name: webshoppingapigw
+        image: envoyproxy/envoy:v1.11.1
+        imagePullPolicy: IfNotPresent
+        resources:
+          requests:
+            cpu: 25m
+            memory: 32Mi
+          limits:
+            cpu: 500m
+            memory: 128Mi
+        ports:
+        - containerPort: 80
+        - containerPort: 8001
+        volumeMounts:
+        - name: envoy-config
+          mountPath: /etc/envoy
+      volumes:
+      - name: envoy-config
+        configMap:
+          name: webshoppingapigw-envoy
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ordering-signalrhub
+  namespace: eshop-background
+  labels:
+    app.kubernetes.io/name: ordering-signalrhub
+    app.kubernetes.io/part-of: eshop
+    tier: background
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: ordering-signalrhub
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: ordering-signalrhub
+        app.kubernetes.io/part-of: eshop
+        tier: background
+    spec:
+      serviceAccountName: eshop-background-sa
+      automountServiceAccountToken: false
+      containers:
+      - name: ordering-signalrhub
+        image: geovanyu/ordering-signalrhub:v1
+        imagePullPolicy: IfNotPresent
+        resources:
+          requests:
+            cpu: 50m
+            memory: 128Mi
+          limits:
+            memory: 512Mi
+        ports:
+        - containerPort: 80
+        livenessProbe:
+          httpGet:
+            path: /hc
+            port: 80
+          initialDelaySeconds: 10
+          periodSeconds: 5
+        readinessProbe:
+          httpGet:
+            path: /hc
+            port: 80
+          initialDelaySeconds: 5
+          periodSeconds: 3
+        env:
+        - name: ASPNETCORE_ENVIRONMENT
+          value: Development
+        - name: ASPNETCORE_URLS
+          value: http://0.0.0.0:80
+        - name: EventBusConnection
+          value: rabbitmq.eshop-data
+        - name: AzureServiceBusEnabled
+          value: 'False'
+        - name: identityUrl
+          value: http://identity-api.eshop-apis
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: webhooks-api
+  namespace: eshop-apis
+  labels:
+    app.kubernetes.io/name: webhooks-api
+    app.kubernetes.io/part-of: eshop
+    tier: api
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: webhooks-api
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: webhooks-api
+        app.kubernetes.io/part-of: eshop
+        tier: api
+    spec:
+      serviceAccountName: eshop-developer
+      automountServiceAccountToken: false
+      containers:
+      - name: webhooks-api
+        image: geovanyu/webhooks-api:v1
+        imagePullPolicy: IfNotPresent
+        resources:
+          requests:
+            cpu: 50m
+            memory: 128Mi
+          limits:
+            memory: 512Mi
+        ports:
+        - containerPort: 80
+        env:
+        - name: ASPNETCORE_ENVIRONMENT
+          value: Development
+        - name: ASPNETCORE_URLS
+          value: http://0.0.0.0:80
+        - name: ConnectionString
+          value: Server=sqldata.eshop-data;Database=Microsoft.eShopOnContainers.Services.WebhooksDb;User
+            Id=sa;Password=Pass@word
+        - name: EventBusConnection
+          value: rabbitmq.eshop-data
+        - name: IdentityUrl
+          value: http://identity-api
+        - name: IdentityUrlExternal
+          value: http://localhost:5105
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: webhooks-client
+  namespace: eshop-background
+  labels:
+    app.kubernetes.io/name: webhooks-client
+    app.kubernetes.io/part-of: eshop
+    tier: background
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: webhooks-client
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: webhooks-client
+        app.kubernetes.io/part-of: eshop
+        tier: background
+    spec:
+      serviceAccountName: eshop-background-sa
+      automountServiceAccountToken: false
+      containers:
+      - name: webhooks-client
+        image: geovanyu/webhookclient:v1
+        imagePullPolicy: IfNotPresent
+        resources:
+          requests:
+            cpu: 25m
+            memory: 64Mi
+          limits:
+            memory: 256Mi
+        ports:
+        - containerPort: 80
+        env:
+        - name: ASPNETCORE_URLS
+          value: http://0.0.0.0:80
+        - name: Token
+          value: 6168DB8D-DC58-4094-AF24-483278923590
+        - name: IdentityUrl
+          value: http://localhost:5105
+        - name: CallBackUrl
+          value: http://localhost:5114
+        - name: WebhooksUrl
+          value: http://webhooks-api.eshop-apis
+        - name: SelfUrl
+          value: http://webhooks-client.eshop-background/
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ordering-backgroundtasks
+  namespace: eshop-background
+  labels:
+    app.kubernetes.io/name: ordering-backgroundtasks
+    app.kubernetes.io/part-of: eshop
+    tier: background
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: ordering-backgroundtasks
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: ordering-backgroundtasks
+        app.kubernetes.io/part-of: eshop
+        tier: background
+    spec:
+      serviceAccountName: eshop-background-sa
+      automountServiceAccountToken: false
+      containers:
+      - name: ordering-backgroundtasks
+        image: geovanyu/ordering-backgroundtasks:v1
+        imagePullPolicy: IfNotPresent
+        resources:
+          requests:
+            cpu: 50m
+            memory: 128Mi
+          limits:
+            memory: 512Mi
+        ports:
+        - containerPort: 80
+        livenessProbe:
+          httpGet:
+            path: /hc
+            port: 80
+          initialDelaySeconds: 10
+          periodSeconds: 5
+        readinessProbe:
+          httpGet:
+            path: /hc
+            port: 80
+          initialDelaySeconds: 5
+          periodSeconds: 3
+        env:
+        - name: ASPNETCORE_ENVIRONMENT
+          value: Development
+        - name: ASPNETCORE_URLS
+          value: http://0.0.0.0:80
+        - name: ConnectionString
+          value: Server=sqldata.eshop-data;Database=Microsoft.eShopOnContainers.Services.OrderingDb;User
+            Id=sa;Password=Pass@word
+        - name: EventBusConnection
+          value: rabbitmq.eshop-data
+        - name: UseCustomizationData
+          value: 'True'
+        - name: AzureServiceBusEnabled
+          value: 'False'
+        - name: CheckUpdateTime
+          value: '30000'
+        - name: GracePeriodTime
+          value: '1'
+        - name: UseLoadTest
+          value: 'False'
+        - name: Serilog__MinimumLevel__Override__Microsoft.eShopOnContainers.BuildingBlocks.EventBusRabbitMQ
+          value: Verbose
+---
+# ===== Open Source components =====
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nosqldata
+  namespace: eshop-data
+  labels:
+    app.kubernetes.io/name: nosqldata
+    app.kubernetes.io/part-of: eshop
+    tier: data
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: nosqldata
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: nosqldata
+        app.kubernetes.io/part-of: eshop
+        tier: data
+    spec:
+      serviceAccountName: eshop-data-sa
+      automountServiceAccountToken: false
+      containers:
+      - name: nosqldata
+        image: mongo
+        imagePullPolicy: IfNotPresent
+        resources:
+          requests:
+            cpu: 50m
+            memory: 256Mi
+          limits:
+            cpu: 500m
+            memory: 512Mi
+        ports:
+        - containerPort: 27017
+        volumeMounts:
+        - name: data
+          mountPath: /data/db
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: nosqldata-pvc
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rabbitmq
+  namespace: eshop-data
+  labels:
+    app.kubernetes.io/name: rabbitmq
+    app.kubernetes.io/part-of: eshop
+    tier: data
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: rabbitmq
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: rabbitmq
+        app.kubernetes.io/part-of: eshop
+        tier: data
+    spec:
+      serviceAccountName: eshop-data-sa
+      automountServiceAccountToken: false
+      containers:
+      - name: rabbitmq
+        image: rabbitmq:3-management-alpine
+        imagePullPolicy: IfNotPresent
+        resources:
+          requests:
+            cpu: 50m
+            memory: 256Mi
+          limits:
+            cpu: "2"
+            memory: 1Gi
+        ports:
+        - containerPort: 5672
+        - containerPort: 15672
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: seq
+  namespace: eshop-monitoring
+  labels:
+    app.kubernetes.io/name: seq
+    app.kubernetes.io/part-of: eshop
+    tier: monitoring
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: seq
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: seq
+        app.kubernetes.io/part-of: eshop
+        tier: monitoring
+    spec:
+      serviceAccountName: eshop-monitoring-sa
+      automountServiceAccountToken: false
+      containers:
+      - name: seq
+        image: datalust/seq:latest
+        imagePullPolicy: IfNotPresent
+        resources:
+          requests:
+            cpu: 50m
+            memory: 256Mi
+          limits:
+            cpu: 500m
+            memory: 512Mi
+        ports:
+        - containerPort: 80
+        env:
+        - name: ACCEPT_EULA
+          value: 'Y'
+        - name: SEQ_FIRSTRUN_ADMINPASSWORD
+          value: Pass@word
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sqldata
+  namespace: eshop-data
+  labels:
+    app.kubernetes.io/name: sqldata
+    app.kubernetes.io/part-of: eshop
+    tier: data
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: sqldata
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: sqldata
+        app.kubernetes.io/part-of: eshop
+        tier: data
+    spec:
+      serviceAccountName: eshop-data-sa
+      automountServiceAccountToken: false
+      containers:
+      - name: sqldata
+        image: mcr.microsoft.com/mssql/server:2019-latest
+        imagePullPolicy: IfNotPresent
+        resources:
+          requests:
+            cpu: 200m
+            memory: 1Gi
+          limits:
+            cpu: "1"
+            memory: 2560Mi
+        ports:
+        - containerPort: 1433
+        env:
+        - name: SA_PASSWORD
+          value: Pass@word
+        - name: ACCEPT_EULA
+          value: 'Y'
+        - name: MSSQL_MEMORY_LIMIT_MB    # SQL Server 2019 ignores the container limit (2000 is its minimum)
+          value: '2000'
+        volumeMounts:
+        - name: data
+          mountPath: /var/opt/mssql
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: sqldata-pvc
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: basketdata
+  namespace: eshop-data
+  labels:
+    app.kubernetes.io/name: basketdata
+    app.kubernetes.io/part-of: eshop
+    tier: data
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: basketdata
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: basketdata
+        app.kubernetes.io/part-of: eshop
+        tier: data
+    spec:
+      serviceAccountName: eshop-data-sa
+      automountServiceAccountToken: false
+      containers:
+      - name: basketdata
+        image: redis:alpine
+        imagePullPolicy: IfNotPresent
+        resources:
+          requests:
+            cpu: 25m
+            memory: 32Mi
+          limits:
+            cpu: 250m
+            memory: 128Mi
+        ports:
+        - containerPort: 6379
+        volumeMounts:
+        - name: data
+          mountPath: /data
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: basketdata-pvc

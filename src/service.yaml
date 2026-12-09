@@ -1,0 +1,357 @@
+# ===== Core Services =====
+apiVersion: v1
+kind: Service
+metadata:
+  name: catalog-api
+  namespace: eshop-apis
+  labels:
+    app.kubernetes.io/name: catalog-api
+    app.kubernetes.io/part-of: eshop
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: catalog-api
+  ports:
+  - name: p80
+    port: 80
+    targetPort: 80
+  - name: p81
+    port: 81
+    targetPort: 81
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: basket-api
+  namespace: eshop-apis
+  labels:
+    app.kubernetes.io/name: basket-api
+    app.kubernetes.io/part-of: eshop
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: basket-api
+  ports:
+  - name: p80
+    port: 80
+    targetPort: 80
+  - name: p81
+    port: 81
+    targetPort: 81
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ordering-api
+  namespace: eshop-apis
+  labels:
+    app.kubernetes.io/name: ordering-api
+    app.kubernetes.io/part-of: eshop
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: ordering-api
+  ports:
+  - name: p80
+    port: 80
+    targetPort: 80
+  - name: p81
+    port: 81
+    targetPort: 81
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: identity-api
+  namespace: eshop-apis
+  labels:
+    app.kubernetes.io/name: identity-api
+    app.kubernetes.io/part-of: eshop
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: identity-api
+  ports:
+  - name: p80
+    port: 80
+    targetPort: 80
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: payment-api
+  namespace: eshop-apis
+  labels:
+    app.kubernetes.io/name: payment-api
+    app.kubernetes.io/part-of: eshop
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: payment-api
+  ports:
+  - name: p80
+    port: 80
+    targetPort: 80
+---
+# ===== Frontend Services =====
+apiVersion: v1
+kind: Service
+metadata:
+  name: webmvc
+  namespace: eshop-frontend
+  labels:
+    app.kubernetes.io/name: webmvc
+    app.kubernetes.io/part-of: eshop
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: webmvc
+  ports:
+  - name: p80
+    port: 80
+    targetPort: 80
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: webspa
+  namespace: eshop-frontend
+  labels:
+    app.kubernetes.io/name: webspa
+    app.kubernetes.io/part-of: eshop
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: webspa
+  ports:
+  - name: p80
+    port: 80
+    targetPort: 80
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: webstatus
+  namespace: eshop-monitoring
+  labels:
+    app.kubernetes.io/name: webstatus
+    app.kubernetes.io/part-of: eshop
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: webstatus
+  ports:
+  - name: p80
+    port: 80
+    targetPort: 80
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mobileshoppingagg
+  namespace: eshop-gateways
+  labels:
+    app.kubernetes.io/name: mobileshoppingagg
+    app.kubernetes.io/part-of: eshop
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: mobileshoppingagg
+  ports:
+  - name: p80
+    port: 80
+    targetPort: 80
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: webshoppingagg
+  namespace: eshop-gateways
+  labels:
+    app.kubernetes.io/name: webshoppingagg
+    app.kubernetes.io/part-of: eshop
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: webshoppingagg
+  ports:
+  - name: p80
+    port: 80
+    targetPort: 80
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: webshoppingapigw
+  namespace: eshop-gateways
+  labels:
+    app.kubernetes.io/name: webshoppingapigw
+    app.kubernetes.io/part-of: eshop
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: webshoppingapigw
+  ports:
+  - name: p80
+    port: 80
+    targetPort: 80
+  - name: p8001
+    port: 8001
+    targetPort: 8001
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ordering-signalrhub
+  namespace: eshop-background
+  labels:
+    app.kubernetes.io/name: ordering-signalrhub
+    app.kubernetes.io/part-of: eshop
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: ordering-signalrhub
+  ports:
+  - name: p80
+    port: 80
+    targetPort: 80
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: webhooks-api
+  namespace: eshop-apis
+  labels:
+    app.kubernetes.io/name: webhooks-api
+    app.kubernetes.io/part-of: eshop
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: webhooks-api
+  ports:
+  - name: p80
+    port: 80
+    targetPort: 80
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: webhooks-client
+  namespace: eshop-background
+  labels:
+    app.kubernetes.io/name: webhooks-client
+    app.kubernetes.io/part-of: eshop
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: webhooks-client
+  ports:
+  - name: p80
+    port: 80
+    targetPort: 80
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ordering-backgroundtasks
+  namespace: eshop-background
+  labels:
+    app.kubernetes.io/name: ordering-backgroundtasks
+    app.kubernetes.io/part-of: eshop
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: ordering-backgroundtasks
+  ports:
+  - name: p80
+    port: 80
+    targetPort: 80
+---
+# ===== Open Source components =====
+apiVersion: v1
+kind: Service
+metadata:
+  name: nosqldata
+  namespace: eshop-data
+  labels:
+    app.kubernetes.io/name: nosqldata
+    app.kubernetes.io/part-of: eshop
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: nosqldata
+  ports:
+  - name: p27017
+    port: 27017
+    targetPort: 27017
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: rabbitmq
+  namespace: eshop-data
+  labels:
+    app.kubernetes.io/name: rabbitmq
+    app.kubernetes.io/part-of: eshop
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: rabbitmq
+  ports:
+  - name: p5672
+    port: 5672
+    targetPort: 5672
+  - name: p15672
+    port: 15672
+    targetPort: 15672
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: seq
+  namespace: eshop-monitoring
+  labels:
+    app.kubernetes.io/name: seq
+    app.kubernetes.io/part-of: eshop
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: seq
+  ports:
+  - name: p80
+    port: 80
+    targetPort: 80
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: sqldata
+  namespace: eshop-data
+  labels:
+    app.kubernetes.io/name: sqldata
+    app.kubernetes.io/part-of: eshop
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: sqldata
+  ports:
+  - name: p1433
+    port: 1433
+    targetPort: 1433
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: basketdata
+  namespace: eshop-data
+  labels:
+    app.kubernetes.io/name: basketdata
+    app.kubernetes.io/part-of: eshop
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: basketdata
+  ports:
+  - name: p6379
+    port: 6379
+    targetPort: 6379

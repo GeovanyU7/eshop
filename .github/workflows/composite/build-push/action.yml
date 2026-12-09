@@ -1,0 +1,71 @@
+# .github/workflows/composite/build-push/action.yml
+# Shared steps for every service workflow: log in to Docker Hub, build the service's image
+# from its Dockerfile, push it, and point a multi-arch tag (manifest list) at it.
+name: "Build and push image"
+description: "Builds and pushes an image to a registry"
+
+inputs:
+  service:
+    description: "Service to build (its name in src/docker-compose.yml)"
+    required: true
+  dockerfile:
+    description: "The service's Dockerfile, relative to src/ (the build context)"
+    required: true
+  registry_host:
+    description: "Image registry host e.g. docker.io"
+    required: true
+  registry_endpoint:
+    description: "Image registry repo e.g. docker.io/myuser"
+    required: true
+  image_name:
+    description: "Name of image"
+    required: true
+  registry_username:
+    description: "Registry username"
+    required: true
+  registry_password:
+    description: "Registry password"
+    required: true
+
+runs:
+  using: "composite"
+  steps:
+  - name: Login to Container Registry
+    uses: docker/login-action@v4
+    with:
+      registry: ${{ inputs.registry_host }}
+      username: ${{ inputs.registry_username }}
+      password: ${{ inputs.registry_password }}
+
+  - name: Set branch name as env variable
+    shell: bash
+    run: |
+      currentbranch=$(echo ${GITHUB_REF##*/})
+      echo "running on $currentbranch"
+      echo "BRANCH=$currentbranch" >> $GITHUB_ENV
+
+  # src/docker-compose.yml only names the images (geovanyu/<name>:v1) and has no build:
+  # sections, so `docker-compose build` would have nothing to build. Build the service's
+  # Dockerfile directly instead, with src/ as the build context like the compose file uses.
+  - name: Build ${{ inputs.service }}
+    shell: bash
+    working-directory: ./src
+    run: docker build --file "$DOCKERFILE" --tag "$IMAGE:linux-$BRANCH" .
+    env:
+      DOCKERFILE: ${{ inputs.dockerfile }}
+      IMAGE: ${{ inputs.registry_endpoint }}/${{ inputs.image_name }}
+
+  - name: Push ${{ inputs.service }}
+    shell: bash
+    run: docker push "$IMAGE:linux-$BRANCH"
+    env:
+      IMAGE: ${{ inputs.registry_endpoint }}/${{ inputs.image_name }}
+
+  # <image>:<branch> becomes a manifest list that points at the linux-<branch> image.
+  # `docker buildx imagetools create` does what `docker manifest create` + `push` did, without
+  # switching the Docker daemon to experimental mode and restarting it first.
+  - name: Create multiarch manifest
+    shell: bash
+    run: docker buildx imagetools create --tag "$IMAGE:$BRANCH" "$IMAGE:linux-$BRANCH"
+    env:
+      IMAGE: ${{ inputs.registry_endpoint }}/${{ inputs.image_name }}

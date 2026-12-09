@@ -1,0 +1,20 @@
+# helm test: calls the Service's /hc endpoint, which only returns 200 when the API
+# and its dependencies (Redis and RabbitMQ) are healthy
+apiVersion: v1
+kind: Pod
+metadata:
+  name: "{{ include "basket-api.fullname" . }}-test-connection"
+  namespace: {{ include "basket-api.namespace" . }}
+  labels:
+    {{- include "basket-api.labels" . | nindent 4 }}
+  annotations:
+    "helm.sh/hook": test
+    "helm.sh/hook-delete-policy": before-hook-creation
+spec:
+  automountServiceAccountToken: false
+  containers:
+    - name: wget
+      image: busybox:1.36
+      command: ['wget']
+      args: ['-qO-', 'http://{{ include "basket-api.fullname" . }}.{{ include "basket-api.namespace" . }}.svc.cluster.local:{{ .Values.service.port }}/hc']
+  restartPolicy: Never

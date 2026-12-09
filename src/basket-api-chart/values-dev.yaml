@@ -1,0 +1,32 @@
+# values-dev.yaml - one small replica in the eshop-dev namespace:
+#   helm install basket-dev ./basket-api-chart -n eshop-dev -f ./basket-api-chart/values-dev.yaml
+namespace: eshop-dev
+replicaCount: 1
+autoscaling:
+  enabled: false
+resources:
+  requests:
+    cpu: 50m
+    memory: 96Mi
+  limits:
+    # No CPU limit for .NET (see values.yaml)
+    memory: 384Mi
+# A single replica with minAvailable: 1 could never be evicted
+podDisruptionBudget:
+  enabled: false
+ingress:
+  hosts:
+    - host: basket-api.eshop-dev
+      paths:
+        - path: /
+          pathType: Prefix
+environment: Development
+connectionString: "basketdata.eshop-data"
+identityUrl: "http://identity-api.eshop-apis"
+IdentityUrlExternal: "http://localhost:5105"
+EventBusConnection: "rabbitmq.eshop-data"
+AzureServiceBusEnabled: false
+UseLoadTest: false
+GRPC_PORT: 81
+PORT: 80
+PATH_BASE: /basket-api

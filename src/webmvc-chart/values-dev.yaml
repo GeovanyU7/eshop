@@ -1,0 +1,32 @@
+# values-dev.yaml - one small replica in the eshop-dev namespace:
+#   helm install webmvc-dev ./webmvc-chart -n eshop-dev -f ./webmvc-chart/values-dev.yaml
+# (Not eshop-frontend: the Week 5-12 webmvc Service and HPA there select every pod labelled
+#  app.kubernetes.io/name=webmvc, so they would pick up the dev pod too.)
+namespace: eshop-dev
+replicaCount: 1
+autoscaling:
+  enabled: false
+resources:
+  requests:
+    cpu: 50m
+    memory: 128Mi
+  limits:
+    # No CPU limit for .NET (see values.yaml)
+    memory: 384Mi
+# A single replica with minAvailable: 1 could never be evicted
+podDisruptionBudget:
+  enabled: false
+# Its own host name, so it doesn't clash with the Week 10 Ingress for webmvc.eshop.local
+ingress:
+  hosts:
+    - host: webmvc-dev.eshop.local
+      paths:
+        - path: /
+          pathType: Prefix
+environment: Development
+PurchaseUrl: "http://webshoppingapigw.eshop-gateways"
+IdentityUrl: "http://localhost:5105"
+SignalrHubUrl: "http://localhost:5202"
+IdentityUrlHC: "http://identity-api.eshop-apis/hc"
+UseCustomizationData: true
+UseLoadTest: false

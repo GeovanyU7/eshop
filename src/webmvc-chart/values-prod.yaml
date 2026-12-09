@@ -1,0 +1,30 @@
+# values-prod.yaml - example production settings (template only; there is no eshop-prod cluster here)
+namespace: eshop-prod
+replicaCount: 3
+autoscaling:
+  enabled: true
+  minReplicas: 3
+  maxReplicas: 15
+resources:
+  requests:
+    cpu: 200m
+    memory: 256Mi
+  limits:
+    # No CPU limit for .NET (see values.yaml)
+    memory: 1Gi
+environment: Production
+PurchaseUrl: "http://webshoppingapigw.eshop-prod"
+IdentityUrl: "https://identity.company.com"
+SignalrHubUrl: "https://signalr.company.com"
+IdentityUrlHC: "http://identity-api.eshop-prod/hc"
+UseCustomizationData: false
+ingress:
+  hosts:
+    - host: shop.company.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls:
+    - hosts:
+        - shop.company.com
+      secretName: shop-company-com-tls

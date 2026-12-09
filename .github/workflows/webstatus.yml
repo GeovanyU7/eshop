@@ -1,0 +1,44 @@
+name: webstatus
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+    - main
+
+    paths:
+    - src/BuildingBlocks/**
+    - src/Web/WebStatus/**
+    - .github/workflows/webstatus.yml
+    - .github/workflows/composite/build-push/**
+
+  pull_request:
+    branches:
+    - main
+
+    paths:
+    - src/BuildingBlocks/**
+    - src/Web/WebStatus/**
+    - .github/workflows/webstatus.yml
+    - .github/workflows/composite/build-push/**
+env:
+  SERVICE: webstatus
+  IMAGE: webstatus
+  DOCKERFILE: Web/WebStatus/Dockerfile
+
+jobs:
+  BuildLinux:
+    runs-on: ubuntu-latest
+    if: ${{ github.event_name != 'pull_request' }}
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v7
+    - uses: ./.github/workflows/composite/build-push
+      with:
+        service: ${{ env.SERVICE }}
+        dockerfile: ${{ env.DOCKERFILE }}
+        registry_host: docker.io
+        registry_endpoint: docker.io/${{ secrets.DOCKER_HUB_USERNAME }}
+        image_name: ${{ env.IMAGE }}
+        registry_username: ${{ secrets.DOCKER_HUB_USERNAME }}
+        registry_password: ${{ secrets.DOCKER_HUB_TOKEN }}

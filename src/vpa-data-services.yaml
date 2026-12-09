@@ -1,0 +1,54 @@
+# Targets use this project's real names: Deployment "sqldata" (container "sqldata")
+# and Deployment "rabbitmq" (container "rabbitmq").
+# controlledValues: RequestsOnly keeps the limits from deployment.yaml fixed, so VPA
+# can never shrink SQL Server below its 2 GB minimum or lower RabbitMQ's memory alarm.
+apiVersion: autoscaling.k8s.io/v1
+kind: VerticalPodAutoscaler
+metadata:
+  name: sql-data-vpa
+  namespace: eshop-data
+  labels:
+    app.kubernetes.io/part-of: eshop
+spec:
+  targetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: sqldata
+  updatePolicy:
+    updateMode: "Auto"
+  resourcePolicy:
+    containerPolicies:
+    - containerName: sqldata
+      maxAllowed:
+        cpu: 2
+        memory: 4Gi
+      minAllowed:
+        cpu: 100m
+        memory: 128Mi
+      controlledResources: ["cpu", "memory"]
+      controlledValues: RequestsOnly
+---
+apiVersion: autoscaling.k8s.io/v1
+kind: VerticalPodAutoscaler
+metadata:
+  name: rabbitmq-vpa
+  namespace: eshop-data
+  labels:
+    app.kubernetes.io/part-of: eshop
+spec:
+  targetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: rabbitmq
+  updatePolicy:
+    updateMode: "Initial"  # Only set resources for new pods
+  resourcePolicy:
+    containerPolicies:
+    - containerName: rabbitmq
+      maxAllowed:
+        cpu: 1
+        memory: 2Gi
+      minAllowed:
+        cpu: 50m
+        memory: 64Mi
+      controlledValues: RequestsOnly

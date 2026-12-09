@@ -1,0 +1,117 @@
+version: '3.4'
+
+services:
+
+  seq:
+    image: datalust/seq:latest
+
+  sqldata:
+    image: mcr.microsoft.com/mssql/server:2019-latest
+
+  nosqldata:
+    image: mongo
+
+  basketdata:
+    image: redis:alpine
+
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+
+  identity-api:
+    image: geovanyu/identity-api:v1
+    depends_on:
+      - sqldata
+
+  basket-api:
+    image: geovanyu/basket-api:v1
+    depends_on:
+      - basketdata
+      - identity-api
+      - rabbitmq
+
+  catalog-api:
+    image: geovanyu/catalog-api:v1
+    depends_on:
+      - sqldata
+      - rabbitmq
+
+  ordering-api:
+    image: geovanyu/ordering-api:v1
+    depends_on:
+      - sqldata
+      - rabbitmq
+
+  ordering-backgroundtasks:
+    image: geovanyu/ordering-backgroundtasks:v1
+    depends_on:
+      - sqldata
+      - rabbitmq
+
+  payment-api:
+    image: geovanyu/payment-api:v1
+    depends_on:
+      - rabbitmq
+
+  webhooks-api:
+    image: geovanyu/webhooks-api:v1
+    depends_on:
+      - sqldata
+
+  mobileshoppingapigw:
+    image: envoyproxy/envoy:v1.11.1
+
+  mobileshoppingagg:
+    image: geovanyu/mobile-bff:v1
+    depends_on:
+      - nosqldata
+      - sqldata
+      - identity-api
+      - rabbitmq
+      - ordering-api
+      - catalog-api
+      - basket-api
+
+  webshoppingagg:
+    image: geovanyu/web-bff:v1
+    depends_on:
+      - nosqldata
+      - sqldata
+      - identity-api
+      - rabbitmq
+      - ordering-api
+      - catalog-api
+      - basket-api
+
+  ordering-signalrhub:
+    image: geovanyu/ordering-signalrhub:v1
+    depends_on:
+      - nosqldata
+      - sqldata
+      - identity-api
+      - rabbitmq
+      - ordering-api
+      - catalog-api
+      - basket-api
+
+  webstatus:
+    image: geovanyu/webstatus:v1
+
+  webspa:
+    image: geovanyu/webspa:v1
+    depends_on:
+      - webshoppingagg
+      - webshoppingapigw
+
+  webmvc:
+    image: geovanyu/webmvc:v1
+    depends_on:
+      - webshoppingagg
+      - webshoppingapigw
+
+  webhooks-client:
+    image: geovanyu/webhookclient:v1
+    depends_on:
+      - webhooks-api
+
+  webshoppingapigw:
+    image: envoyproxy/envoy:v1.11.1
